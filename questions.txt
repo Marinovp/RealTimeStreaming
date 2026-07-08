@@ -1,0 +1,3 @@
+- Why create 1 single IAM role with a lot of permissions instead of multiple roles segmented by permissions?
+- Whats the best practice for permissions these?
+
