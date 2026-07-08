@@ -321,3 +321,92 @@ Expected:
 - Parameterizing stream names, prefixes, and error-handling strategies per environment.
 - Adding Snowpipe and external tables in Terraform for fully automated Snowflake ingestion.
 - Enhanced validation and schema enforcement in the Lambda producer.
+
+
+## How to Run This Project
+
+### 1. Prerequisites
+
+- Terraform installed (v1.0+ recommended)
+- AWS account and credentials configured (e.g. via `~/.aws/credentials`)
+- Snowflake account (for external stage/Snowpipe, optional at first)
+- Python 3.x (if you want to modify/rebuild the Lambda code)
+
+### 2. Clone and configure
+
+```bash
+git clone <this-repo-url>
+cd <this-repo-folder>
+```
+
+Update the main variables (e.g. `environment`, AWS region) in `variables.tf` or `terraform.tfvars` as needed.
+
+### 3. Package the Lambda function
+
+If you change the Lambda code:
+
+```bash
+cd lambda
+zip producer.zip app.py
+cd ..
+```
+
+Make sure `lambda/producer.zip` exists (Terraform points to this file).
+
+### 4. Deploy with Terraform
+
+From the root of the project:
+
+```bash
+terraform init
+terraform validate
+terraform plan
+terraform apply
+```
+
+Terraform will:
+
+- Create S3 data and error buckets
+- Create IAM roles and policies
+- Provision Kinesis, Firehose, Lambda, and API Gateway
+
+Note the outputs, especially:
+
+- `module.api_gateway.api_endpoint`
+- `module.lambda_producer.function_name`
+
+### 5. Test the pipeline with Postman
+
+1. Copy the API endpoint from Terraform output, e.g.:
+
+   ```text
+   https://<api-id>.execute-api.<region>.amazonaws.com
+   ```
+
+2. In Postman:
+
+   - Method: `POST`
+   - URL: `{api_endpoint}/events`
+   - Headers:
+     - `Content-Type: application/json`
+   - Body (raw JSON):
+
+   ```json
+   {
+     "Id": 123,
+     "message": "hello-from-postman",
+     "source": "api-gateway"
+   }
+   ```
+
+3. Verify:
+
+   - Lambda succeeds (check CloudWatch Logs).
+   - Files appear in the **data S3 bucket** under the configured prefix (e.g. `raw/`).
+   - If you send `Id` as empty, error records appear in the **error S3 bucket**.
+
+### 6. (Optional) Connect Snowflake
+
+- Create a Snowflake storage integration pointing to your S3 data bucket.
+- Create an external stage using that integration.
+- Use `LIST @<stage_name>` and `COPY INTO` or Snowpipe to load data.
